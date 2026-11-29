@@ -1,12 +1,13 @@
 const path = require("path");
 const TerserPlugin = require("terser-webpack-plugin");
 
-// Two ESM bundles for the macOS MacishType host (JavaScriptCore):
+// Two ESM bundles for MacishType hosts (JavaScriptCore on macOS, quickjs-ng
+// on Windows and Linux):
 //   index.js (~3KB)         – host adapter, default-exports McBopomofoEngine
 //   McBopomofo.js (~4.5MB)  – language facade + KeyHandler + lang model
 // The wrapper's `import "./macishtype_facade"` is marked external so it
-// emits as `import "./McBopomofo.js"` in output; JSC's ESM module loader
-// resolves and parses the second bundle at runtime.
+// emits as `import "./McBopomofo.js"` in output; the host's ESM module
+// loader resolves and parses the second bundle at runtime.
 module.exports = {
   entry: {
     index: "./src/macishtype.ts",
@@ -35,8 +36,9 @@ module.exports = {
         use: {
           loader: "ts-loader",
           // Override CommonJS default from tsconfig.json. ESM lets webpack
-          // emit `export default class` directly to JSC; CJS would wrap it
-          // in a `{ default: class }` object and break engineClass.construct.
+          // emit `export default class` directly to the host; CJS would
+          // wrap it in a `{ default: class }` object the host cannot
+          // construct as the engine class.
           options: { compilerOptions: { module: "esnext" } },
         },
       },

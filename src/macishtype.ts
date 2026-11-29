@@ -604,12 +604,13 @@ McBopomofoEngine.engine.onExcludedPhraseChange((text) => {
   localStorage.setItem("excluded_phrases", text);
 });
 
-// React to system language preference changes (System Settings → Language).
+// React to system language preference changes.
 addEventListener("languagechange", () => {
   McBopomofoEngine.engine.setLanguageCode(pickLanguageCode());
 });
 
-// Re-load when the user hand-edits the storage files in Finder / shell.
+// Re-load when the user hand-edits the storage files in a file manager or
+// shell.
 // Spec-compliant: the engine's own setItem above doesn't self-fire, so no cycle.
 // `event.newValue` is a lazy disk read — only touch it when the key matches.
 addEventListener("storage", (event) => {
