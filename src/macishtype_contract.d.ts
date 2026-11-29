@@ -1,9 +1,9 @@
 // Type definitions for JavaScript engines loaded by MacishType.
 //
 // MacishType hosts bridge to user-supplied engines through an embedded
-// JavaScript runtime (JavaScriptCore on macOS, QuickJS on fcitx5). The
-// engine module's default export is duck-typed: the host calls each
-// method only if defined, so every member of `InputEngine` is optional.
+// JavaScript runtime (JavaScriptCore on macOS, QuickJS on Windows and
+// fcitx5). The engine module's default export is duck-typed: the host calls
+// each method only if defined, so every member of `InputEngine` is optional.
 //
 // Usage:
 //   // In TypeScript
@@ -33,9 +33,14 @@ export type NavigationDirection =
 /**
  * Snapshot of the candidate window at the moment `handleKey` fires.
  * All values are read-only — mutations go through `updateCandidates`.
+ * With no candidate window up, the configuration fields hold the values
+ * a list opened without overrides would use.
  */
 export interface CandidateWindowState {
-  /** Whether the candidate window is currently shown on screen. */
+  /**
+   * Whether a candidate list is up, including while its first selection is
+   * announced.
+   */
   readonly isVisible: boolean;
   /** Characters used as on-screen index labels, e.g. "1234567890". */
   readonly indexLabels: string;
@@ -173,8 +178,7 @@ export interface CandidateUpdateOptions {
    * first character, `length` = after the last. Grapheme clusters,
    * not UTF-16. Resolved against the marked text as the host applies
    * this update; rewrites that land later leave the anchor in place.
-   * Currently only supported by the macOS host — under fcitx5, window
-   * placement is frontend-driven.
+   * Not supported under fcitx5, where window placement is frontend-driven.
    */
   anchorAt?: number;
   /**
@@ -238,18 +242,20 @@ export interface EventMutators {
    * method the owner of the keyboard and lets a click elsewhere dismiss
    * the window. Candidates declared with no marked text are still shown
    * at the caret, but some clients then withhold or duplicate non-text
-   * keys, and only a focus change or the engine dismisses the window.
+   * keys, and only a focus change, a key the engine declines, or the
+   * engine itself dismisses the window.
    */
   updateCandidates(items: readonly CandidateInput[], options?: CandidateUpdateOptions): void;
   /**
    * Show a message in place of the candidate list; an empty string
    * retires a message and does nothing when none is up. A message takes
-   * no key (every key reaches the engine), cannot be clicked or
-   * committed, and leaves `candidateWindow.isVisible` false. Its
-   * appearance is the host's decision, hence no layout options.
+   * no key, cannot be clicked or committed, and leaves
+   * `candidateWindow.isVisible` false. Its appearance is the host's
+   * decision, hence no layout options.
    * `updateCandidates` replaces it, as does the end of the composition, and
    * a `duration` retires it on its own; shown with no marked text it
-   * otherwise stays until a focus change or an empty string from the engine.
+   * otherwise stays until a focus change, a key the engine declines, or an
+   * empty string from the engine.
    */
   updateMessage(text: string, options?: MessageOptions): void;
   /** Engine-driven commit. Triggers `candidateConfirmed` if defined. */
@@ -378,16 +384,19 @@ export interface KeyEvent extends EventContext, EventMutators {
    * `key === "Clear"` — its code is `"NumLock"` or `"Numpad5"`).
    *
    * Format examples: `"KeyA"` / `"Digit1"` / `"Space"` / `"Enter"` /
-   * `"ArrowLeft"` / `"ShiftLeft"` / `"Numpad0"` / `"F1"`.
+   * `"ArrowLeft"` / `"Numpad0"` / `"F1"`.
    */
   readonly code: string;
-  /** True when Option is held. (macOS Option maps to web Alt.) */
+  /** True when Alt is held (Option on macOS). */
   readonly altKey: boolean;
   /** True when Control is held. */
   readonly ctrlKey: boolean;
   /** True when Shift is held. */
   readonly shiftKey: boolean;
-  /** True when Command is held. (macOS Command maps to web Meta.) */
+  /**
+   * True when Meta is held: Command on macOS, the Windows key on Windows,
+   * Super on fcitx5.
+   */
   readonly metaKey: boolean;
   /**
    * True when this keydown was synthesized by the OS as a result of the user
@@ -398,9 +407,10 @@ export interface KeyEvent extends EventContext, EventMutators {
   /**
    * Where on the keyboard the key sits:
    * - `0` — standard (default; main keyboard area)
-   * - `1` — left side of a paired modifier (left Shift / Control / Option / Command)
-   * - `2` — right side of a paired modifier
    * - `3` — numpad cluster
+   *
+   * The web spec's `1` / `2` (the sides of a paired modifier) do not occur:
+   * a modifier pressed on its own never reaches `handleKey`.
    *
    * For numpad keys this is redundant with `code` (since `code` already
    * starts with `"Numpad"`); prefer `code` for numpad detection.
@@ -411,12 +421,11 @@ export interface KeyEvent extends EventContext, EventMutators {
    *
    * Live states: `"Shift"` / `"Control"` / `"Alt"` / `"Meta"` (same as the
    * boolean `*Key` properties above), `"CapsLock"`, plus `"NumLock"` and
-   * `"AltGraph"` — those last two host-dependent, as in browsers: `false`
-   * on macOS, live on fcitx5 (NumLock only where the frontend forwards
-   * Mod2).
+   * `"AltGraph"` — those last two host-dependent, as in browsers: both
+   * `false` on macOS; on Windows NumLock is live and AltGraph `false`; both
+   * live on fcitx5 (NumLock only where the frontend forwards Mod2).
    *
-   * Every other web-spec string returns `false` on both hosts. A key can
-   * still arrive while its state reads `false`, so detect those with `code`.
+   * Every other web-spec string returns `false` on every host.
    * See README for the per-host details.
    */
   getModifierState(key: string): boolean;
@@ -478,10 +487,11 @@ export interface InputEngine {
   /** Per-session teardown. Fires when focus leaves the text field. */
   deactivate?(): void;
   /**
-   * Fires when the host ends composition — in-app commit (mouse click
-   * elsewhere, Cmd+A) or session deactivate (app switch, focus loss). Clear
-   * any composing state held on `this` here. The deactivate path can fire it
-   * with nothing composing (e.g. switching apps), so keep it idempotent.
+   * Fires when the composition ends from outside the engine's calls. Clear
+   * any composing state held on `this` here. An end that follows from a call
+   * (the engine's own mutators, or the host fallback for that call) is the
+   * engine's to track in that call. It can fire with nothing composing, so
+   * keep it idempotent.
    */
   compositionEnded?(): void;
   /**
@@ -490,6 +500,13 @@ export interface InputEngine {
    * Return `true` to mark the key consumed. Returning `false` / `undefined`
    * (including omitting the method) lets the host pass the key through to
    * the OS. Queued event mutators apply regardless of the return value.
+   * A modifier, lock, level-shift or layout-group key pressed on its own
+   * never reaches it. A key declined while nothing is composing also ends
+   * whatever the engine has up, on top of the queued mutators: a
+   * composition they started is flushed as `flushStaged()` would, and a
+   * candidate list or message is taken down, even one raised for that key.
+   * The next event's `candidateWindow.isVisible` and `message` show what is
+   * still up.
    */
   handleKey?(event: KeyEvent): boolean | void;
   /**
@@ -525,7 +542,7 @@ export interface InputEngine {
   /**
    * Called when the highlighted candidate changes (e.g. after
    * navigation), including as a candidate update applies its
-   * `initialHighlight`.
+   * `initialHighlight`, where the list already counts as up.
    *
    * Return `true` to mark as handled. Returning `false` / `undefined`
    * (including omitting the method) makes the host fall back to its
@@ -606,9 +623,9 @@ export interface MenuChangeEvent {
 
 /**
  * Fired on `globalThis` when a capability toggle changes from the host
- * side (the user flipping its IME-menu entry). Read `manifest.toggle`
- * for the new value. The engine's own writes do NOT fire it — engines
- * never hear their own echo.
+ * side (the user flipping its IME-menu entry or pressing the host's toggle
+ * key). Read `manifest.toggle` for the new value. The engine's own writes do
+ * NOT fire it — engines never hear their own echo.
  */
 export interface ToggleChangeEvent {
   readonly type: "togglechange";
@@ -648,8 +665,8 @@ export interface Toggle {
 /**
  * Live candidate-window configuration. Reads return engine writes (if
  * any), else manifest declarations, else `undefined` (inherited
- * `Object.prototype` members aside). Writes take effect
- * at the next session activate.
+ * `Object.prototype` members aside). Writes apply from the next list the
+ * engine sends; the list on screen keeps its configuration until then.
  *
  * Invalid writes — wrong type, out of range, unknown field — are logged
  * and silently ignored; engine execution continues.
@@ -737,9 +754,7 @@ export interface Manifest {
   /**
    * Engine display name from manifest.json `name`, resolved for the active
    * locale. `undefined` only when the manifest omits `name`; a present-but-
-   * empty value resolves to `""`. The Settings window title appends it to the
-   * host's slot label (e.g. "JS" becomes "JS (<name>)"), skipping the parens
-   * when the value is blank.
+   * empty value resolves to `""`.
    */
   readonly name?: string;
 
@@ -813,13 +828,13 @@ declare global {
 
   /**
    * Fired when `_storage/` files are modified outside this engine
-   * (e.g. user editing them in Finder/CLI). The engine's own
-   * setItem/removeItem/clear do NOT fire here.
+   * (e.g. the user editing them in a file manager or the shell). The
+   * engine's own setItem/removeItem/clear do NOT fire here.
    *
    * Field types follow the Web Storage spec (matches `lib.dom.d.ts`
    * declaration-merging): `key` and `storageArea` are nullable per
-   * spec, though in this host they're always non-null at dispatch
-   * — engines can null-check defensively or assume non-null.
+   * spec, though every host dispatches them non-null — engines can
+   * null-check defensively or assume non-null.
    * `oldValue` is always `null` (host doesn't cache prior values).
    * `newValue` is lazy — disk is only read when a listener actually
    * accesses it, then frozen for subsequent accesses.
