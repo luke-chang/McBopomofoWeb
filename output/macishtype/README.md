@@ -34,6 +34,30 @@ Each host finds engine folders its own way. Linking to this folder, rather
 than copying it, means every `npm run build:macishtype` reaches the input
 method without another step.
 
+`npm run install:macishtype`, from the McBopomofoWeb repo root, builds the
+engine and does the linking step below for the platform it runs on. It runs
+`install.js` in this folder, which needs nothing beyond Node; the hosts
+ignore that file.
+
+- **macOS**: opens MacishType's Settings with the JS folder picker already
+  inside this folder; click **Open**. It needs a MacishType that handles
+  `macishtype://` links.
+- **Windows**: links this folder as
+  `%LOCALAPPDATA%\MacishType\engines\mcbopomofo`, a junction.
+- **Linux**: checks that MacishType's fcitx5 addon is installed, then
+  links this folder as
+  `~/.local/share/fcitx5/macishtype/engines/mcbopomofo` (under
+  `$XDG_DATA_HOME` when that is set), a symlink. When 小麥注音 is in none
+  of the running fcitx5's input method groups, it has fcitx5 rescan its
+  engines and opens `fcitx5-configtool`, where you add it under **Input
+  Method**. It asks fcitx5 through `busctl`; when fcitx5 is not running or
+  `busctl` is missing, it only says where to add it.
+
+It never replaces what is already at that path, such as a copy whose
+`_storage/` holds your phrases or a link to another checkout; it says what
+is there and stops. The rest of each platform's steps, such as adding the
+input source, are still yours.
+
 ### macOS
 
 1. Open **System Settings → Keyboard → Input Sources → +** and add **JS**

@@ -48,7 +48,7 @@ McBopomofoWeb is a TypeScript implementation of the McBopomofo (小麥注音) in
 
 ### Build System
 
-- **Primary builds**: `npm run build` (web), `npm run build:chromeos` (Chrome OS), `npm run build:pime` (Windows), `npm run build:mcp` (MCP server), `npm run build:cli` (CLI tool)
+- **Primary builds**: `npm run build` (web), `npm run build:chromeos` (Chrome OS), `npm run build:pime` (Windows), `npm run build:mcp` (MCP server), `npm run build:cli` (CLI tool), `npm run build:macishtype` (MacishType engine in `output/macishtype/`)
 - **Type-checking**: `npm run ts-build`
 - **Webpack configurations**: `webpack.config.js`, `webpack.config.chromeext.js`, `webpack.config.pime.js`, `webpack.config.mcp.js`, and `webpack.config.cli.js`
 - **TypeScript compilation**: ES6 target with CommonJS modules
@@ -60,6 +60,7 @@ McBopomofoWeb is a TypeScript implementation of the McBopomofo (小麥注音) in
 - **`/output/chromeos/`**: Chrome OS extension files
 - **`/output/pime/`**: Windows PIME input method files
 - **`/output/mcp/`**: Compiled MCP server script and files
+- **`/output/macishtype/`**: MacishType engine folder: the built `index.js` / `McBopomofo.js` plus the checked-in `manifest.json`, icon, README, and `install.js`. `install.js` (`npm run install:macishtype`) hands this folder to the local MacishType host: the `macishtype://settings/JSExternal?folder=` link on macOS, a junction or symlink in the engines folder on Windows and Linux. On Linux it refuses to link until fcitx5-macishtype is installed, then opens `fcitx5-configtool` when the input method is in no fcitx5 group; it asks fcitx5 through `busctl` and must never D-Bus-activate an fcitx5 that is not running (`--auto-start=no`). Anything that touches another process (`openURL`, `callFcitx5`, `launch`) comes in through `InstallContext` so tests can fake it. It is plain CommonJS with JSDoc types and `// @ts-check` so Node runs it without a build; keep it that way, test it in `src/macishtype_install.test.ts`, and never let it replace what already sits at the link path.
 
 ### Tools Directory (`/tools/`)
 
